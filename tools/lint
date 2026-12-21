@@ -1,0 +1,6 @@
+verilator --lint-only -Wall --no-timing -Wno-ASSIGNDLY -Wno-TIMESCALEMOD \
+  --top-module counter_fsm \
+  -Ilib/ice-chips-verilog/includes \
+  lib/ice-chips-verilog/includes/*.v \
+  rtl/counter_fsm.sv \
+  $(ls lib/ice-chips-verilog/source-7400/*.v | grep -v -- '-tb.v')
