@@ -25,8 +25,8 @@ verilator --cc --exe --build -j 0 \
   --trace-fst \
   --top-module "$MOD" \
   tools/verilator.vlt \
-  -CFLAGS "-I.. -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.fst" \
-  -Ilib/ice-chips-verilog/includes \
+  -CFLAGS "-I.. -I$(brew --prefix lz4)/include -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.fst" \
+  -LDFLAGS "-L$(brew --prefix lz4)/lib -llz4" \
   lib/ice-chips-verilog/includes/*.v \
   rtl/*.sv \
   $(ls lib/ice-chips-verilog/source-7400/*.v | grep -v -- '-tb.v') \

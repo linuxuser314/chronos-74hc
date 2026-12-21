@@ -33,6 +33,6 @@ inline int run_tests(SimContext& sim, MOD_TYPE* dut) {
         }
     }
 
-    std::printf("%s: PASSED\n", XSTR(FST_NAME);
+    std::printf("%s: PASSED\n", XSTR(FST_NAME));
     return 0;
 }
