@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: tools/sim <module_name>"
+  exit 1
+fi
+
+MOD="$1"
+RTL_FILE="rtl/${MOD}.sv"
+TB_FILE="tests/${MOD}.cpp"
+
+if [[ ! -f "$RTL_FILE" ]]; then
+  echo "Error: missing $RTL_FILE"
+  exit 1
+fi
+
+if [[ ! -f "$TB_FILE" ]]; then
+  echo "Error: missing $TB_FILE"
+  exit 1
+fi
+
+verilator --cc --exe --build -j 0 \
+  --trace-fst \
+  --top-module "$MOD" \
+  tools/verilator.vlt \
+  -Ilib/ice-chips-verilog/includes \
+  lib/ice-chips-verilog/includes/*.v \
+  rtl/*.sv \
+  $(ls lib/ice-chips-verilog/source-7400/*.v | grep -v -- '-tb.v') \
+  "$TB_FILE"
+
+"./obj_dir/V${MOD}"
