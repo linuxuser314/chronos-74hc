@@ -8,15 +8,15 @@ fi
 
 MOD="$1"
 RTL_FILE="rtl/${MOD}.sv"
-TB_FILE="tests/${MOD}.cpp"
+TEST_HDR="tests/${MOD}.h"
 
 if [[ ! -f "$RTL_FILE" ]]; then
   echo "Error: missing $RTL_FILE"
   exit 1
 fi
 
-if [[ ! -f "$TB_FILE" ]]; then
-  echo "Error: missing $TB_FILE"
+if [[ ! -f "$TEST_HDR" ]]; then
+  echo "Error: missing $TEST_HDR"
   exit 1
 fi
 
@@ -24,10 +24,11 @@ verilator --cc --exe --build -j 0 \
   --trace-fst \
   --top-module "$MOD" \
   tools/verilator.vlt \
+  -CFLAGS "-I.. -DMOD_HEADER=\"V${MOD}.h\" -DMOD_TYPE=V${MOD} -DTEST_HEADER=\"${TEST_HDR}\" -DFST_NAME=\"${MOD}.fst\"" \
   -Ilib/ice-chips-verilog/includes \
   lib/ice-chips-verilog/includes/*.v \
   rtl/*.sv \
   $(ls lib/ice-chips-verilog/source-7400/*.v | grep -v -- '-tb.v') \
-  "$TB_FILE"
+  tests/sim_main.cpp
 
 "./obj_dir/V${MOD}"
