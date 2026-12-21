@@ -3,7 +3,10 @@
 #include <verilated.h>
 #include <verilated_fst_c.h>
 
-#include MOD_HEADER
+#define STR(x) #x
+#define XSTR(x) STR(x)
+
+#include XSTR(MOD_HEADER)
 
 struct SimContext {
     MOD_TYPE* dut;
@@ -26,7 +29,7 @@ struct SimContext {
     }
 };
 
-#include TEST_HEADER
+#include XSTR(TEST_HEADER)
 
 int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
@@ -36,7 +39,7 @@ int main(int argc, char** argv) {
     auto tfp = std::make_unique<VerilatedFstC>();
 
     dut->trace(tfp.get(), 99);
-    tfp->open(FST_NAME);
+    tfp->open(XSTR(FST_NAME));
 
     SimContext sim{dut.get(), tfp.get(), 0};
     int rc = run_tests(sim, dut.get());
