@@ -1,5 +1,8 @@
 `default_nettype none
 
+/* verilator lint_off UNUSEDSIGNAL */
+/* verilator lint_off UNDRIVEN */
+
 module counter_fsm (
     input  logic      clk_1Hz,
     input  logic       POWER_ON_RESET_N,
@@ -17,5 +20,7 @@ module counter_fsm (
     output logic [3:0] seconds_out_low
 );
 
-
 endmodule
+
+/* verilator lint_on UNUSEDSIGNAL */
+/* verilator lint_on UNDRIVEN */

@@ -1,5 +1,6 @@
-verilator --lint-only -Wall --no-timing -Wno-ASSIGNDLY -Wno-TIMESCALEMOD \
+verilator --lint-only -Wall --no-timing \
   --top-module counter_fsm \
+  tools/verilator.vlt \
   -Ilib/ice-chips-verilog/includes \
   lib/ice-chips-verilog/includes/*.v \
   rtl/counter_fsm.sv \

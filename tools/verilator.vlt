@@ -1,0 +1,7 @@
+`verilator_config
+
+// Silence style/legacy warnings only in the third-party ice-chips-verilog library
+lint_off -rule ASSIGNDLY     -file "*lib/ice-chips-verilog/*"
+lint_off -rule TIMESCALEMOD  -file "*lib/ice-chips-verilog/*"
+lint_off -rule DECLFILENAME  -file "*lib/ice-chips-verilog/*"
+lint_off -rule GENUNNAMED    -file "*lib/ice-chips-verilog/*"
