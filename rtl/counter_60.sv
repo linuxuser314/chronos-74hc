@@ -1,6 +1,6 @@
 `default_nettype none
 
-module counter_fsm (
+module counter_60 (
     input  logic       clk_1Hz,
     input  logic       POWER_ON_RESET_N,
     input  logic       SET_TIME_N,
@@ -14,7 +14,7 @@ module counter_fsm (
     output logic [3:0] time_out_low
 );
 
-    logic Y_unused [1:0];
+    logic [1:0] Y_unused;
 
     logic rollover_low;
 
@@ -70,7 +70,7 @@ module counter_fsm (
             rollover_out,
 
             //unused bits
-            ,Y_unused
+            Y_unused
         })
     );
 

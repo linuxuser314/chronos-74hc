@@ -1,0 +1,38 @@
+#pragma once
+#include <cassert>
+#include <cstdio>
+
+inline int run_tests(SimContext& sim, MOD_TYPE* dut) {
+
+    dut->clk_1Hz = 0;
+    dut->POWER_ON_RESET_N = 1;
+    dut->SET_TIME_N = 1;
+
+    dut->carry_in_bit = 0;
+
+    dut->time_in_high = 0;
+    dut->time_in_low = 0;
+    sim.eval_dump();
+
+    dut->POWER_ON_RESET_N = 0;
+    sim.tick(dut->clk_1Hz);
+    dut->POWER_ON_RESET_N = 1;
+
+    int time = 0;
+
+    for (int i = 0; i < 100; i++){
+        assert(dut->time_out_high == time / 10);
+        assert(dut->time_out_low  == time % 10);
+
+        sim.tick(dut->clk_1Hz);
+
+        time++;
+
+        if( time == 60){
+            time = 0;
+        }
+    }
+
+    std::printf("%s: PASSED\n", XSTR(FST_NAME);
+    return 0;
+}

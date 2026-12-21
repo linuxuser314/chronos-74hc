@@ -21,14 +21,15 @@ if [[ ! -f "$TEST_HDR" ]]; then
 fi
 
 verilator --cc --exe --build -j 0 \
+  --no-timing \
   --trace-fst \
   --top-module "$MOD" \
   tools/verilator.vlt \
-  -CFLAGS "-I.. -DMOD_HEADER=\"V${MOD}.h\" -DMOD_TYPE=V${MOD} -DTEST_HEADER=\"${TEST_HDR}\" -DFST_NAME=\"${MOD}.fst\"" \
+  -CFLAGS "-I.. -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.fst" \
   -Ilib/ice-chips-verilog/includes \
   lib/ice-chips-verilog/includes/*.v \
   rtl/*.sv \
   $(ls lib/ice-chips-verilog/source-7400/*.v | grep -v -- '-tb.v') \
-  tests/sim_main.cpp
+  tools/sim_main.cpp
 
 "./obj_dir/V${MOD}"
