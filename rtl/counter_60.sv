@@ -15,7 +15,7 @@ module counter_60 (
 );
 
   
-    logic [1:0] Y_and_unused;
+    logic [2:0] Y_and_unused;
     logic [3:0] Y_not_unused;
 
     logic rollover_low;
@@ -89,7 +89,7 @@ module counter_60 (
             // Check for low == 9 & high == 5
             rollover_high,
 
-            3'b0
+            Y_and_unused
         })
     );
     // Hex inverter

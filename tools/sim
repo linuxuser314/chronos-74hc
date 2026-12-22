@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 1 ]]; then
-  echo "Usage: tools/sim <module_name>"
+if [[ $# -lt 1 ]]; then
+  echo "Usage: tools/sim <module_name> [seed] [extra_plusargs...]"
   exit 1
 fi
 
 MOD="$1"
+shift
+
+SEED="${1:-}"
+if [[ "$SEED" =~ ^[0-9]+$ ]]; then
+  shift
+else
+  SEED=""
+fi
+
 RTL_FILE="rtl/${MOD}.sv"
 TEST_HDR="tests/${MOD}.h"
 
@@ -23,6 +32,7 @@ fi
 verilator --cc --exe --build -j 0 \
   --no-timing \
   --trace \
+  --x-initial unique --x-assign unique \
   --top-module "$MOD" \
   tools/verilator.vlt \
   -CFLAGS "-I.. -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.vcd" \
@@ -32,4 +42,10 @@ verilator --cc --exe --build -j 0 \
   $(ls lib/ice-chips-verilog/source-7400/*.v | grep -v -- '-tb.v') \
   tools/sim_main.cpp
 
-"./obj_dir/V${MOD}"
+PLUSARGS=(+verilator+rand+reset+2)
+if [[ -n "$SEED" ]]; then
+  PLUSARGS+=( "+verilator+seed+${SEED}" )
+fi
+PLUSARGS+=( "$@" )
+
+"./obj_dir/V${MOD}" "${PLUSARGS[@]}"
