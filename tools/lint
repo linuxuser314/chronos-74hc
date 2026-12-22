@@ -1,7 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: tools/lint <module_name>"
+  exit 1
+fi
+
+MOD="$1"
+
+case "$MOD" in
+  *_behavioral)
+    BASE="${MOD%_behavioral}"
+    SUBDIR="behavioral"
+    ;;
+  *_discrete_modular)
+    BASE="${MOD%_discrete_modular}"
+    SUBDIR="discrete-modular"
+    ;;
+  *)
+    echo "Error: module name must end in _behavioral or _discrete_modular (got: $MOD)"
+    exit 1
+    ;;
+esac
+
+if [[ -z "$BASE" ]]; then
+  echo "Error: missing base module name before suffix in '$MOD'"
+  exit 1
+fi
+
+RTL_FILE="rtl/${SUBDIR}/${MOD}.sv"
+if [[ ! -f "$RTL_FILE" ]]; then
+  echo "Error: missing $RTL_FILE"
+  exit 1
+fi
+
+SRCS=( "rtl/${SUBDIR}"/*.sv )
+if [[ "$SUBDIR" == "discrete-modular" ]]; then
+  SRCS=( -Ilib/ice-chips-verilog/includes lib/ice-chips-verilog/includes/*.v "${SRCS[@]}" )
+  for f in lib/ice-chips-verilog/source-7400/*.v; do
+    [[ "$f" == *-tb.v ]] || SRCS+=( "$f" )
+  done
+fi
+
 verilator --lint-only -Wall --no-timing \
-  --top-module counter_fsm \
+  --top-module "$MOD" \
   tools/verilator.vlt \
-  -Ilib/ice-chips-verilog/includes \
-  lib/ice-chips-verilog/includes/*.v \
-  rtl/counter_fsm.sv \
-  $(ls lib/ice-chips-verilog/source-7400/*.v | grep -v -- '-tb.v')
+  "${SRCS[@]}"

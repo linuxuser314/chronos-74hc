@@ -1,6 +1,6 @@
 `default_nettype none
 
-module counter_60 (
+module counter_60_discrete_modular (
     input  logic       clk_1Hz,
     input  logic       POWER_ON_RESET_N,
     input  logic       SET_TIME_N,

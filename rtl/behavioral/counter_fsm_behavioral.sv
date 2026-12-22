@@ -3,7 +3,7 @@
 /* verilator lint_off UNUSEDSIGNAL */
 /* verilator lint_off UNDRIVEN */
 
-module counter_fsm (
+module counter_fsm_behavioral (
     input  logic      clk_1Hz,
     input  logic       POWER_ON_RESET_N,
     input  logic       SET_TIME_N,

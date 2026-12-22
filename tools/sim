@@ -16,8 +16,28 @@ else
   SEED=""
 fi
 
-RTL_FILE="rtl/${MOD}.sv"
-TEST_HDR="tests/${MOD}.h"
+case "$MOD" in
+  *_behavioral)
+    BASE="${MOD%_behavioral}"
+    SUBDIR="behavioral"
+    ;;
+  *_discrete_modular)
+    BASE="${MOD%_discrete_modular}"
+    SUBDIR="discrete-modular"
+    ;;
+  *)
+    echo "Error: module name must end in _behavioral or _discrete_modular (got: $MOD)"
+    exit 1
+    ;;
+esac
+
+if [[ -z "$BASE" ]]; then
+  echo "Error: missing base module name before suffix in '$MOD'"
+  exit 1
+fi
+
+RTL_FILE="rtl/${SUBDIR}/${MOD}.sv"
+TEST_HDR="tests/${BASE}.h"
 
 if [[ ! -f "$RTL_FILE" ]]; then
   echo "Error: missing $RTL_FILE"
@@ -29,17 +49,26 @@ if [[ ! -f "$TEST_HDR" ]]; then
   exit 1
 fi
 
+SRCS=( "rtl/${SUBDIR}"/*.sv )
+if [[ "$SUBDIR" == "discrete-modular" ]]; then
+  SRCS=( -Ilib/ice-chips-verilog/includes lib/ice-chips-verilog/includes/*.v "${SRCS[@]}" )
+  for f in lib/ice-chips-verilog/source-7400/*.v; do
+    [[ "$f" == *-tb.v ]] || SRCS+=( "$f" )
+  done
+fi
+
+MDIR="obj_dir/${MOD}"
+
 verilator --cc --exe --build -j 0 \
+  --Mdir "$MDIR" \
   --no-timing \
   --trace \
   --x-initial unique --x-assign unique \
   --top-module "$MOD" \
   tools/verilator.vlt \
-  -CFLAGS "-I.. -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.vcd" \
+  -CFLAGS "-I../.. -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.vcd" \
   -LDFLAGS "-L$(brew --prefix lz4)/lib -llz4" \
-  lib/ice-chips-verilog/includes/*.v \
-  rtl/*.sv \
-  $(ls lib/ice-chips-verilog/source-7400/*.v | grep -v -- '-tb.v') \
+  "${SRCS[@]}" \
   tools/sim_main.cpp
 
 PLUSARGS=(+verilator+rand+reset+2)
@@ -48,4 +77,4 @@ if [[ -n "$SEED" ]]; then
 fi
 PLUSARGS+=( "$@" )
 
-"./obj_dir/V${MOD}" "${PLUSARGS[@]}"
+"./${MDIR}/V${MOD}" "${PLUSARGS[@]}"
