@@ -21,8 +21,14 @@ inline int run_tests(SimContext& sim, MOD_TYPE* dut) {
     int time = 0;
 
     for (int i = 0; i < 100; i++){
-        assert(dut->time_out_high == time / 10);
-        assert(dut->time_out_low  == time % 10);
+        if(dut->time_out_high != time / 10){
+            std::printf("***\n\nFAIL AT LINE: %d\n\n***", __LINE__);
+            return 1;
+        }
+        if(dut->time_out_low  != time % 10){
+            std::printf("***\n\nFAIL AT LINE: %d\n\n***", __LINE__);
+            return 1;
+        }
 
         sim.tick(dut->clk_1Hz);
 

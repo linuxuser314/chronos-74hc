@@ -22,10 +22,10 @@ fi
 
 verilator --cc --exe --build -j 0 \
   --no-timing \
-  --trace-fst \
+  --trace \
   --top-module "$MOD" \
   tools/verilator.vlt \
-  -CFLAGS "-I.. -I$(brew --prefix lz4)/include -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.fst" \
+  -CFLAGS "-I.. -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.vcd" \
   -LDFLAGS "-L$(brew --prefix lz4)/lib -llz4" \
   lib/ice-chips-verilog/includes/*.v \
   rtl/*.sv \
