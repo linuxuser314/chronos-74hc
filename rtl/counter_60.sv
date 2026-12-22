@@ -18,6 +18,7 @@ module counter_60 (
 
     logic rollover_low;
 
+    // 4-bit Counter
     ttl_74163 counter_low (
         .Clk(clk_1Hz),
         .Clear_bar(POWER_ON_RESET_N),
@@ -29,6 +30,7 @@ module counter_60 (
         .ENT(carry_in_bit),
         .RCO()
     );
+    // 4-bit Counter
      ttl_74163 counter_high (
         .Clk(clk_1Hz),
         .Clear_bar(POWER_ON_RESET_N),
@@ -40,27 +42,15 @@ module counter_60 (
         .ENT(rollover_low),
         .RCO()
     );
-    ttl_7400 rollover_comparator (
+    // Quad 2-input AND
+    ttl_7408 rollover_comparator (
         .A_2D({
             // Check for low == 9
-            time_out_low[3],
-
+            {time_out_low[3], time_out_low[0]},
             // Check for high == 5
-            time_out_high[2],
-
-            // unused bits
-            1'b0,
-            1'b0,
-
-            // Check for low == 10
-            time_out_low[1],
-
-            // Check for high == 5
-            time_out_low[0],
-
-            // unused bits
-            1'b0,
-            1'b0
+            {time_out_high[2], time_out_high[0]},
+            // Unused bits
+            2'b00, 2'b00
         }),
         .Y({
             // Check for low == 9

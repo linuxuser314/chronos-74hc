@@ -8,7 +8,7 @@ inline int run_tests(SimContext& sim, MOD_TYPE* dut) {
     dut->POWER_ON_RESET_N = 1;
     dut->SET_TIME_N = 1;
 
-    dut->carry_in_bit = 0;
+    dut->carry_in_bit = 1;
 
     dut->time_in_high = 0;
     dut->time_in_low = 0;
@@ -23,10 +23,12 @@ inline int run_tests(SimContext& sim, MOD_TYPE* dut) {
     for (int i = 0; i < 100; i++){
         if(dut->time_out_high != time / 10){
             std::printf("***\n\nFAIL AT LINE: %d\n\n***", __LINE__);
+            sim.eval_dump();
             return 1;
         }
         if(dut->time_out_low  != time % 10){
             std::printf("***\n\nFAIL AT LINE: %d\n\n***", __LINE__);
+            sim.eval_dump();
             return 1;
         }
 
