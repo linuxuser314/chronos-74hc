@@ -2,47 +2,81 @@
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
-  echo "Usage: tools/lint <module_name>"
+  echo "Usage: tools/lint <module_name|all>"
   exit 1
 fi
 
-MOD="$1"
+lint_one() {
+  local mod="$1"
+  local base subdir rtl_file
+  local srcs=()
+  local f
 
-case "$MOD" in
-  *_behavioral)
-    BASE="${MOD%_behavioral}"
-    SUBDIR="behavioral"
-    ;;
-  *_discrete_modular)
-    BASE="${MOD%_discrete_modular}"
-    SUBDIR="discrete-modular"
-    ;;
-  *)
-    echo "Error: module name must end in _behavioral or _discrete_modular (got: $MOD)"
-    exit 1
-    ;;
-esac
+  case "$mod" in
+    *_behavioral)
+      base="${mod%_behavioral}"
+      subdir="behavioral"
+      ;;
+    *_discrete_modular)
+      base="${mod%_discrete_modular}"
+      subdir="discrete-modular"
+      ;;
+    *)
+      echo "Error: module name must end in _behavioral or _discrete_modular (got: $mod)"
+      return 1
+      ;;
+  esac
 
-if [[ -z "$BASE" ]]; then
-  echo "Error: missing base module name before suffix in '$MOD'"
-  exit 1
-fi
+  if [[ -z "$base" ]]; then
+    echo "Error: missing base module name before suffix in '$mod'"
+    return 1
+  fi
 
-RTL_FILE="rtl/${SUBDIR}/${MOD}.sv"
-if [[ ! -f "$RTL_FILE" ]]; then
-  echo "Error: missing $RTL_FILE"
-  exit 1
-fi
+  rtl_file="rtl/${subdir}/${mod}.sv"
+  if [[ ! -f "$rtl_file" ]]; then
+    echo "Error: missing $rtl_file"
+    return 1
+  fi
 
-SRCS=( "rtl/${SUBDIR}"/*.sv )
-if [[ "$SUBDIR" == "discrete-modular" ]]; then
-  SRCS=( -Ilib/ice-chips-verilog/includes lib/ice-chips-verilog/includes/*.v "${SRCS[@]}" )
-  for f in lib/ice-chips-verilog/source-7400/*.v; do
-    [[ "$f" == *-tb.v ]] || SRCS+=( "$f" )
+  srcs=( "rtl/${subdir}"/*.sv )
+  if [[ "$subdir" == "discrete-modular" ]]; then
+    srcs=( -Ilib/ice-chips-verilog/includes lib/ice-chips-verilog/includes/*.v "${srcs[@]}" )
+    for f in lib/ice-chips-verilog/source-7400/*.v; do
+      [[ "$f" == *-tb.v ]] || srcs+=( "$f" )
+    done
+  fi
+
+  verilator --lint-only -Wall --no-timing \
+    --top-module "$mod" \
+    tools/verilator.vlt \
+    "${srcs[@]}"
+}
+
+if [[ "$1" == "all" ]]; then
+  FOUND=0
+  FAILED=""
+
+  for f in rtl/behavioral/*_behavioral.sv rtl/discrete-modular/*_discrete_modular.sv; do
+    [[ -f "$f" ]] || continue
+    FOUND=$((FOUND + 1))
+    MOD="$(basename "$f" .sv)"
+    echo "=== $MOD ==="
+    if ! lint_one "$MOD"; then
+      FAILED="${FAILED:+$FAILED }$MOD"
+    fi
   done
-fi
 
-verilator --lint-only -Wall --no-timing \
-  --top-module "$MOD" \
-  tools/verilator.vlt \
-  "${SRCS[@]}"
+  if [[ "$FOUND" -eq 0 ]]; then
+    echo "Error: no modules found in rtl/behavioral or rtl/discrete-modular"
+    exit 1
+  fi
+
+  if [[ -n "$FAILED" ]]; then
+    echo "FAILED: $FAILED"
+    exit 1
+  fi
+
+  echo "ALL PASSED ($FOUND modules)"
+else
+  lint_one "$1"
+fi
