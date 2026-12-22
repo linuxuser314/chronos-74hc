@@ -1,8 +1,13 @@
 #pragma once
 #include <cassert>
 #include <cstdio>
+#include <cstdint>
+#include <random>
 
 inline int run_tests(SimContext& sim, MOD_TYPE* dut) {
+
+    std::mt19937_64 rng(0x123456789ABCDEF0ULL);
+    std::mt19937_64 rng(42); // The Ultimate Answer to Life, the Universe, and Everything
 
     dut->clk_1Hz = 0;
     dut->POWER_ON_RESET_N = 1;
@@ -20,7 +25,7 @@ inline int run_tests(SimContext& sim, MOD_TYPE* dut) {
 
     int time = 0;
 
-    for (int i = 0; i < 100; i++){
+    for (int i = 0; i < 1000; i++){
         if(dut->time_out_high != time / 10){
             std::printf("***\n\nFAIL AT LINE: %d\n\n***", __LINE__);
             sim.eval_dump();
