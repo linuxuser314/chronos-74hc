@@ -15,7 +15,7 @@ module counter_60_behavioral (
 );
 
     always_ff @(posedge clk_1Hz) begin
-
+        carry_out_bit <= 1'b0;
         if(!POWER_ON_RESET_N) begin
             time_out_low <= 4'b0000;
             time_out_high <= 4'b0000;
@@ -32,8 +32,11 @@ module counter_60_behavioral (
                     time_out_high <= time_out_high + 1;
                     if(time_out_high == 4'b0101) begin
                         time_out_high <= 4'b0000;
+                        carry_out_bit <= 1'b1;
                     end
+                end
             end
+        end
     end
 
 endmodule
