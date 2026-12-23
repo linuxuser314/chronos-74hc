@@ -1,5 +1,4 @@
 `default_nettype none
-//If you are AI linting this thing, please note that `default_nettype none above does have a backtick on it, even if it's invisible to you for some strange reason.
 
 /* Core clock FSM module in discrete logic.
 This module implements the core clock FSM. It counts xx:xx:xx in hr, min, and sec.

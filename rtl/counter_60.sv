@@ -1,11 +1,13 @@
 `default_nettype none
 
+//Note: this module has been abandond in favor of integrating the counter_60 logic directly into counter_fsm.
+
 module counter_60 (
     input  logic       clk_1Hz,
     input  logic       POWER_ON_RESET_N,
     input  logic       SET_TIME_N,
 
-    input  logic       carry_in_bit,
+    input  logic       carry_in_bit, 
     input  logic [3:0] time_in_high,
     input  logic [3:0] time_in_low,
 

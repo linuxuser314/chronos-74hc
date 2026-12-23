@@ -1,7 +1,7 @@
 #include <cstdint>
 #include <memory>
 #include <verilated.h>
-#include <verilated_vcd_c.h>
+#include <verilated_fst_c.h>
 
 #define STR(x) #x
 #define XSTR(x) STR(x)
@@ -10,7 +10,7 @@
 
 struct SimContext {
     MOD_TYPE* dut;
-    VerilatedVcdC* tfp;
+    VerilatedFstC* tfp;
     uint64_t time = 0;
 
     void eval_dump() {
@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
     Verilated::traceEverOn(true);
 
     auto dut = std::make_unique<MOD_TYPE>();
-    auto tfp = std::make_unique<VerilatedVcdC>();
+    auto tfp = std::make_unique<VerilatedFstC>();
 
     dut->trace(tfp.get(), 99);
     tfp->open(XSTR(FST_NAME));

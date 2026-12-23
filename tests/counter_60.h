@@ -1,3 +1,6 @@
+//Note: this module testbench has been abandond in favor of integrating the counter_60 logic directly into counter_fsm.
+
+
 #pragma once
 #include <cassert>
 #include <cstdio>

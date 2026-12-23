@@ -16,28 +16,8 @@ else
   SEED=""
 fi
 
-case "$MOD" in
-  *_behavioral)
-    BASE="${MOD%_behavioral}"
-    SUBDIR="behavioral"
-    ;;
-  *_discrete_modular)
-    BASE="${MOD%_discrete_modular}"
-    SUBDIR="discrete-modular"
-    ;;
-  *)
-    echo "Error: module name must end in _behavioral or _discrete_modular (got: $MOD)"
-    exit 1
-    ;;
-esac
-
-if [[ -z "$BASE" ]]; then
-  echo "Error: missing base module name before suffix in '$MOD'"
-  exit 1
-fi
-
-RTL_FILE="rtl/${SUBDIR}/${MOD}.sv"
-TEST_HDR="tests/${BASE}.h"
+RTL_FILE="rtl/${MOD}.sv"
+TEST_HDR="tests/${MOD}.h"
 
 if [[ ! -f "$RTL_FILE" ]]; then
   echo "Error: missing $RTL_FILE"
@@ -49,11 +29,14 @@ if [[ ! -f "$TEST_HDR" ]]; then
   exit 1
 fi
 
-SRCS=( "rtl/${SUBDIR}"/*.sv )
-if [[ "$SUBDIR" == "discrete-modular" ]]; then
+SRCS=( rtl/*.sv )
+if [[ -d lib/ice-chips-verilog/includes ]]; then
   SRCS=( -Ilib/ice-chips-verilog/includes lib/ice-chips-verilog/includes/*.v "${SRCS[@]}" )
+fi
+if [[ -d lib/ice-chips-verilog/source-7400 ]]; then
   for f in lib/ice-chips-verilog/source-7400/*.v; do
-    [[ "$f" == *-tb.v ]] || SRCS+=( "$f" )
+    [[ -f "$f" && "$f" != *-tb.v ]] || continue
+    SRCS+=( "$f" )
   done
 fi
 
@@ -62,11 +45,11 @@ MDIR="obj_dir/${MOD}"
 verilator --cc --exe --build -j 0 \
   --Mdir "$MDIR" \
   --no-timing \
-  --trace \
+  --trace-fst \
   --x-initial unique --x-assign unique \
   --top-module "$MOD" \
   tools/verilator.vlt \
-  -CFLAGS "-I../.. -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.vcd" \
+  -CFLAGS "-I../.. -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.fst" \
   -LDFLAGS "-L$(brew --prefix lz4)/lib -llz4" \
   "${SRCS[@]}" \
   tools/sim_main.cpp

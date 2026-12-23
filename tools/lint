@@ -6,57 +6,37 @@ if [[ $# -ne 1 ]]; then
   exit 1
 fi
 
+SRCS=( rtl/*.sv )
+if [[ -d lib/ice-chips-verilog/includes ]]; then
+  SRCS=( -Ilib/ice-chips-verilog/includes lib/ice-chips-verilog/includes/*.v "${SRCS[@]}" )
+fi
+if [[ -d lib/ice-chips-verilog/source-7400 ]]; then
+  for f in lib/ice-chips-verilog/source-7400/*.v; do
+    [[ -f "$f" && "$f" != *-tb.v ]] || continue
+    SRCS+=( "$f" )
+  done
+fi
+
 lint_one() {
   local mod="$1"
-  local base subdir rtl_file
-  local srcs=()
-  local f
+  local rtl_file="rtl/${mod}.sv"
 
-  case "$mod" in
-    *_behavioral)
-      base="${mod%_behavioral}"
-      subdir="behavioral"
-      ;;
-    *_discrete_modular)
-      base="${mod%_discrete_modular}"
-      subdir="discrete-modular"
-      ;;
-    *)
-      echo "Error: module name must end in _behavioral or _discrete_modular (got: $mod)"
-      return 1
-      ;;
-  esac
-
-  if [[ -z "$base" ]]; then
-    echo "Error: missing base module name before suffix in '$mod'"
-    return 1
-  fi
-
-  rtl_file="rtl/${subdir}/${mod}.sv"
   if [[ ! -f "$rtl_file" ]]; then
     echo "Error: missing $rtl_file"
     return 1
   fi
 
-  srcs=( "rtl/${subdir}"/*.sv )
-  if [[ "$subdir" == "discrete-modular" ]]; then
-    srcs=( -Ilib/ice-chips-verilog/includes lib/ice-chips-verilog/includes/*.v "${srcs[@]}" )
-    for f in lib/ice-chips-verilog/source-7400/*.v; do
-      [[ "$f" == *-tb.v ]] || srcs+=( "$f" )
-    done
-  fi
-
   verilator --lint-only -Wall --no-timing \
     --top-module "$mod" \
     tools/verilator.vlt \
-    "${srcs[@]}"
+    "${SRCS[@]}"
 }
 
 if [[ "$1" == "all" ]]; then
   FOUND=0
   FAILED=""
 
-  for f in rtl/behavioral/*_behavioral.sv rtl/discrete-modular/*_discrete_modular.sv; do
+  for f in rtl/*.sv; do
     [[ -f "$f" ]] || continue
     FOUND=$((FOUND + 1))
     MOD="$(basename "$f" .sv)"
@@ -67,7 +47,7 @@ if [[ "$1" == "all" ]]; then
   done
 
   if [[ "$FOUND" -eq 0 ]]; then
-    echo "Error: no modules found in rtl/behavioral or rtl/discrete-modular"
+    echo "Error: no modules found in rtl/"
     exit 1
   fi
 
