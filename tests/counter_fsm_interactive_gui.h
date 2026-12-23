@@ -274,4 +274,189 @@ inline int run_tests(SimContext& sim, DutType* dut) {
 
     const Rect btn_step1{60,   325, 100, 44};
     const Rect btn_step60{172, 325, 108, 44};
-    const Rect btn_pause{292,  32
+    const Rect btn_pause{292,  325, 100, 44};
+    const Rect btn_1hz{404,    325, 84,  44};
+    const Rect btn_10hz{496,   325, 84,  44};
+    const Rect btn_100hz{588,  325, 88,  44};
+    const Rect btn_max{684,    325, 64,  44};
+
+    const SDL_Color kTextLight{235, 240, 248, 255};
+    const SDL_Color kTextMuted{175, 185, 200, 255};
+
+    bool running = true;
+    while (running) {
+        int pending_steps = 0;
+
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_QUIT) {
+                running = false;
+            } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
+                const int mx = ev.button.x;
+                const int my = ev.button.y;
+
+                if (btn_set_time.contains(mx, my)) set_time_held = true;
+                if (btn_por.contains(mx, my))      por_held = true;
+
+                if (sel_dec[0].contains(mx, my)) hr_in_hi  = (hr_in_hi + 15) & 0x0F;
+                if (sel_inc[0].contains(mx, my)) hr_in_hi  = (hr_in_hi + 1)  & 0x0F;
+                if (sel_dec[1].contains(mx, my)) hr_in_lo  = (hr_in_lo + 15) & 0x0F;
+                if (sel_inc[1].contains(mx, my)) hr_in_lo  = (hr_in_lo + 1)  & 0x0F;
+                if (sel_dec[2].contains(mx, my)) min_in_hi = (min_in_hi + 15) & 0x0F;
+                if (sel_inc[2].contains(mx, my)) min_in_hi = (min_in_hi + 1)  & 0x0F;
+                if (sel_dec[3].contains(mx, my)) min_in_lo = (min_in_lo + 15) & 0x0F;
+                if (sel_inc[3].contains(mx, my)) min_in_lo = (min_in_lo + 1)  & 0x0F;
+
+                if (btn_step1.contains(mx, my))  pending_steps += 1;
+                if (btn_step60.contains(mx, my)) pending_steps += 60;
+                if (btn_pause.contains(mx, my))  speed = SpeedMode::Paused;
+                if (btn_1hz.contains(mx, my))    speed = SpeedMode::Hz1;
+                if (btn_10hz.contains(mx, my))   speed = SpeedMode::Hz10;
+                if (btn_100hz.contains(mx, my))  speed = SpeedMode::Hz100;
+                if (btn_max.contains(mx, my))    speed = SpeedMode::Max;
+            } else if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) {
+                set_time_held = false;
+                por_held = false;
+            }
+        }
+
+        // Drive DUT inputs directly from selectors and hold-to-assert buttons
+        dut->hr_in_hi = hr_in_hi;
+        dut->hr_in_lo = hr_in_lo;
+        dut->min_in_hi = min_in_hi;
+        dut->min_in_lo = min_in_lo;
+        dut->SET_TIME_N = set_time_held ? 0 : 1;
+        dut->POWER_ON_RESET = por_held ? 1 : 0;
+
+        const uint64_t now = SDL_GetPerformanceCounter();
+        const double dt = static_cast<double>(now - last_counter) / perf_freq;
+        last_counter = now;
+
+        if (speed == SpeedMode::Hz1) {
+            tick_accum += dt * 1.0;
+        } else if (speed == SpeedMode::Hz10) {
+            tick_accum += dt * 10.0;
+        } else if (speed == SpeedMode::Hz100) {
+            tick_accum += dt * 100.0;
+        } else if (speed == SpeedMode::Max) {
+            pending_steps += 250; // Bounded burst per frame so UI stays responsive
+        }
+
+        const int auto_steps = static_cast<int>(tick_accum);
+        if (auto_steps > 0) {
+            tick_accum -= static_cast<double>(auto_steps);
+            pending_steps += auto_steps;
+        }
+
+        for (int i = 0; i < pending_steps; ++i) {
+            dut->hr_in_hi = hr_in_hi;
+            dut->hr_in_lo = hr_in_lo;
+            dut->min_in_hi = min_in_hi;
+            dut->min_in_lo = min_in_lo;
+            dut->SET_TIME_N = set_time_held ? 0 : 1;
+            dut->POWER_ON_RESET = por_held ? 1 : 0;
+            sim.tick(dut->clk_1Hz);
+            ++ticks;
+        }
+
+        // Render background
+        SDL_SetRenderDrawColor(ren, 18, 20, 24, 255);
+        SDL_RenderClear(ren);
+
+        // 7-segment clock panel (driven strictly from DUT outputs)
+        draw_box(ren, {60, 32, 688, 128}, {10, 11, 14, 255}, {65, 72, 84, 255});
+        const int seg_w = 64;
+        const int seg_h = 96;
+        const int seg_y = 48;
+        draw_seven_segment(ren, 86,  seg_y, seg_w, seg_h, static_cast<uint8_t>(dut->hr_out_hi));
+        draw_seven_segment(ren, 166, seg_y, seg_w, seg_h, static_cast<uint8_t>(dut->hr_out_lo));
+        draw_colon(ren,         248, seg_y, seg_h, (ticks % 2) == 0);
+        draw_seven_segment(ren, 282, seg_y, seg_w, seg_h, static_cast<uint8_t>(dut->min_out_hi));
+        draw_seven_segment(ren, 362, seg_y, seg_w, seg_h, static_cast<uint8_t>(dut->min_out_lo));
+        draw_colon(ren,         444, seg_y, seg_h, (ticks % 2) == 0);
+        draw_seven_segment(ren, 478, seg_y, seg_w, seg_h, static_cast<uint8_t>(dut->sec_out_hi));
+        draw_seven_segment(ren, 558, seg_y, seg_w, seg_h, static_cast<uint8_t>(dut->sec_out_lo));
+
+        // Selector boxes (showing current BCD nibble values + labels)
+        const std::array<uint8_t, 4> sel_vals = {hr_in_hi, hr_in_lo, min_in_hi, min_in_lo};
+        const std::array<const char*, 4> sel_names = {"H10", "H1", "M10", "M1"};
+        for (int i = 0; i < 4; ++i) {
+            draw_box(ren, sel_dec[i], {38, 44, 54, 255}, {120, 130, 145, 255});
+            draw_text_centered(ren, sel_dec[i], "-", 2, kTextLight);
+
+            draw_box(ren, sel_inc[i], {38, 54, 44, 255}, {120, 130, 145, 255});
+            draw_text_centered(ren, sel_inc[i], "+", 2, kTextLight);
+
+            Rect meter{sel_dec[i].x, 185, sel_inc[i].x + sel_inc[i].w - sel_dec[i].x, 30};
+            draw_box(ren, meter, {28, 32, 40, 255}, {80, 90, 105, 255});
+            const int fill_w = (meter.w - 6) * (sel_vals[i] & 0x0F) / 15;
+            if (fill_w > 0) {
+                draw_box(ren, {meter.x + 3, meter.y + 3, fill_w, meter.h - 6},
+                         {70, 165, 255, 255}, {70, 165, 255, 255});
+            }
+
+            char val_str[8];
+            std::snprintf(val_str, sizeof(val_str), "%s:%X", sel_names[i], sel_vals[i] & 0x0F);
+            draw_text_centered(ren, meter, val_str, 2, kTextLight);
+        }
+
+        // Hold-to-assert control buttons
+        draw_box(ren, btn_set_time,
+                 set_time_held ? SDL_Color{180, 120, 25, 255} : SDL_Color{34, 38, 46, 255},
+                 {220, 180, 90, 255});
+        draw_text_centered(ren, btn_set_time, "SET TIME", 2, kTextLight);
+
+        draw_box(ren, btn_por,
+                 por_held ? SDL_Color{185, 45, 45, 255} : SDL_Color{34, 38, 46, 255},
+                 {230, 95, 95, 255});
+        draw_text_centered(ren, btn_por, "POR", 2, kTextLight);
+
+        // Step & speed buttons
+        auto draw_mode_btn = [&](const Rect& r, const char* label, bool active) {
+            draw_box(ren, r,
+                     active ? SDL_Color{55, 115, 190, 255} : SDL_Color{32, 36, 44, 255},
+                     {110, 125, 145, 255});
+            draw_text_centered(ren, r, label, 2, active ? kTextLight : kTextMuted);
+        };
+        draw_mode_btn(btn_step1,  "+1",     false);
+        draw_mode_btn(btn_step60, "+60",    false);
+        draw_mode_btn(btn_pause,  "PAUSE",  speed == SpeedMode::Paused);
+        draw_mode_btn(btn_1hz,    "1 HZ",   speed == SpeedMode::Hz1);
+        draw_mode_btn(btn_10hz,   "10 HZ",  speed == SpeedMode::Hz10);
+        draw_mode_btn(btn_100hz,  "100 HZ", speed == SpeedMode::Hz100);
+        draw_mode_btn(btn_max,    "MAX",    speed == SpeedMode::Max);
+
+        SDL_RenderPresent(ren);
+
+        // Title bar telemetry (ticks, speed, BCD load selectors, active pins)
+        char title[256];
+        std::snprintf(title, sizeof(title),
+                      "counter_fsm GUI | %s | ticks=%llu | load=%u%u:%u%u (sec_in=0) | SET_TIME_N=%d POR=%d",
+                      speed_label(speed),
+                      static_cast<unsigned long long>(ticks),
+                      hr_in_hi, hr_in_lo, min_in_hi, min_in_lo,
+                      set_time_held ? 0 : 1,
+                      por_held ? 1 : 0);
+        SDL_SetWindowTitle(win, title);
+    }
+
+    SDL_DestroyRenderer(ren);
+    SDL_DestroyWindow(win);
+    SDL_Quit();
+    return 0;
+}
+
+#else // !CHRONOS_HAS_SDL2
+
+/*###counter_fsm###*/ // Interactive GUI testbench target module
+
+template <typename SimContext, typename DutType>
+inline int run_tests(SimContext&, DutType*) {
+    std::fprintf(stderr,
+                 "Error: SDL2 GUI is not available in this build environment "
+                 "(missing <SDL2/SDL.h>). Install SDL2 (e.g. 'brew install sdl2') "
+                 "and pass its include/link flags to tools/sim.\n");
+    return 1;
+}
+
+#endif // CHRONOS_HAS_SDL2
