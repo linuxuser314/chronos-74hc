@@ -49,7 +49,7 @@ verilator --cc --exe --build -j 0 \
   --x-initial unique --x-assign unique \
   --top-module "$MOD" \
   tools/verilator.vlt \
-  -CFLAGS "-I../.. -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.fst" \
+  -CFLAGS "-I../.. -I$(brew --prefix lz4)/include -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.fst" \
   -LDFLAGS "-L$(brew --prefix lz4)/lib -llz4" \
   "${SRCS[@]}" \
   tools/sim_main.cpp

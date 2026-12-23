@@ -12,9 +12,6 @@ Invalid inputs will not cause latchup or other timing issues.
 
 //WIP NOTE TO AI: SOME THINGS ARE NOT CONNECTED/DECLARED CURRENTLY!
 
-/* verilator lint_off UNUSEDSIGNAL */
-/* verilator lint_off UNDRIVEN */
-
 module counter_fsm (
     input  logic       clk_1Hz,
     input  logic       POWER_ON_RESET,
@@ -66,7 +63,7 @@ module counter_fsm (
     assign reset_sec_hi_n = ~(POWER_ON_RESET | eq_xx_xx_59);
     assign reset_min_lo_n = ~(POWER_ON_RESET | eq_xx_x9_59);
     assign reset_min_hi_n = ~(POWER_ON_RESET | eq_xx_59_59);
-    assign reset_hr_lo_n  = ~(POWER_ON_RESET | eq_x9_59_59);
+    assign reset_hr_lo_n  = ~(POWER_ON_RESET | eq_x9_59_59 | eq_23_59_59);
     assign reset_hr_hi_n  = ~(POWER_ON_RESET | eq_23_59_59);
 
     // 4-bit synchronous counter for sec_lo
@@ -143,6 +140,3 @@ module counter_fsm (
     );
 
 endmodule
-
-/* verilator lint_on UNUSEDSIGNAL */
-/* verilator lint_on UNDRIVEN */

@@ -1,5 +1,7 @@
+#include <cassert>
 #include <cstdint>
 #include <memory>
+#include <random>
 #include <verilated.h>
 #include <verilated_fst_c.h>
 
@@ -12,6 +14,7 @@ struct SimContext {
     MOD_TYPE* dut;
     VerilatedFstC* tfp;
     uint64_t time = 0;
+    std::mt19937_64 rng{42}; // The Answer to Life, The Universe, and Everything
 
     void eval_dump() {
         dut->eval();
@@ -26,6 +29,13 @@ struct SimContext {
         eval_dump();
         clk = 1;
         eval_dump();
+    }
+
+    // End-exclusive integer random helper: [begin, end)
+    int rand(int begin, int end) {
+        assert(begin < end);
+        std::uniform_int_distribution<int> dist(begin, end - 1);
+        return dist(rng);
     }
 };
 

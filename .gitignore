@@ -2,3 +2,4 @@ obj_dir
 *.fst
 *.vcd
 repo_dump.txt
+time.log

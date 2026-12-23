@@ -19,6 +19,7 @@ module counter_60 (
   
     logic [2:0] Y_and_unused;
     logic [3:0] Y_not_unused;
+    logic [1:0] RCO_unused;
 
     logic rollover_low;
     logic rollover_high;
@@ -38,7 +39,7 @@ module counter_60 (
     
         .ENP(1'b1),
         .ENT(carry_in_bit),
-        .RCO()
+        .RCO(RCO_unused[0])
     );
     // 4-bit Counter
      ttl_74163 counter_high (
@@ -50,7 +51,7 @@ module counter_60 (
     
         .ENP(1'b1),
         .ENT(rollover_low),
-        .RCO()
+        .RCO(RCO_unused[1])
     );
     
     // Quad 2-input AND
