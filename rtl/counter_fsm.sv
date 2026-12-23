@@ -10,8 +10,6 @@ Behavior with invalid inputs may cause arbitrary behavior, including arbitrary d
 Invalid inputs will not cause latchup or other timing issues.
 */
 
-//WIP NOTE TO AI: SOME THINGS ARE NOT CONNECTED/DECLARED CURRENTLY!
-
 module counter_fsm (
     input  logic       clk_1Hz,
     input  logic       POWER_ON_RESET,
@@ -63,7 +61,7 @@ module counter_fsm (
     assign reset_sec_hi_n = ~(POWER_ON_RESET | eq_xx_xx_59);
     assign reset_min_lo_n = ~(POWER_ON_RESET | eq_xx_x9_59);
     assign reset_min_hi_n = ~(POWER_ON_RESET | eq_xx_59_59);
-    assign reset_hr_lo_n  = ~(POWER_ON_RESET | eq_x9_59_59 | eq_23_59_59);
+    assign reset_hr_lo_n  = ~(POWER_ON_RESET | eq_x9_59_59 | eq_23_59_59); // Extra value is necessary to prevent 23:59:59 -> 04:00:00 bug
     assign reset_hr_hi_n  = ~(POWER_ON_RESET | eq_23_59_59);
 
     // 4-bit synchronous counter for sec_lo

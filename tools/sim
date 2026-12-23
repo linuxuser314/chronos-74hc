@@ -2,11 +2,11 @@
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
-  echo "Usage: tools/sim <module_name> [seed] [extra_plusargs...]"
+  echo "Usage: tools/sim <sim_name> [seed] [extra_plusargs...]"
   exit 1
 fi
 
-MOD="$1"
+SIM_NAME="${1%.h}"
 shift
 
 SEED="${1:-}"
@@ -16,16 +16,42 @@ else
   SEED=""
 fi
 
-RTL_FILE="rtl/${MOD}.sv"
-TEST_HDR="tests/${MOD}.h"
-
-if [[ ! -f "$RTL_FILE" ]]; then
-  echo "Error: missing $RTL_FILE"
+TEST_HDR="tests/${SIM_NAME}.h"
+if [[ ! -f "$TEST_HDR" ]]; then
+  echo "Error: missing $TEST_HDR"
   exit 1
 fi
 
-if [[ ! -f "$TEST_HDR" ]]; then
-  echo "Error: missing $TEST_HDR"
+MOD="$(
+  python3 - "$TEST_HDR" <<'PY'
+import re, sys
+
+path = sys.argv[1]
+text = open(path, "r", encoding="utf-8").read()
+matches = re.findall(r'/\*###([A-Za-z_][A-Za-z0-9_$]*)###\*/', text)
+unique = list(dict.fromkeys(matches))
+
+if not unique:
+  sys.exit(2)
+if len(unique) > 1:
+  sys.stderr.write(f"Error: conflicting /*###...###*/ tags in {path}: {', '.join(unique)}\n")
+  sys.exit(3)
+
+print(unique[0])
+PY
+)" || status=$?
+
+status="${status:-0}"
+if [[ "$status" -eq 2 ]]; then
+  echo "Error: missing /*###<module_name>###*/ tag in $TEST_HDR"
+  exit 1
+elif [[ "$status" -ne 0 ]]; then
+  exit 1
+fi
+
+RTL_FILE="rtl/${MOD}.sv"
+if [[ ! -f "$RTL_FILE" ]]; then
+  echo "Error: missing $RTL_FILE (from $TEST_HDR)"
   exit 1
 fi
 
@@ -40,7 +66,7 @@ if [[ -d lib/ice-chips-verilog/source-7400 ]]; then
   done
 fi
 
-MDIR="obj_dir/${MOD}"
+MDIR="obj_dir/${SIM_NAME}"
 
 verilator --cc --exe --build -j 0 \
   --Mdir "$MDIR" \
@@ -49,8 +75,8 @@ verilator --cc --exe --build -j 0 \
   --x-initial unique --x-assign unique \
   --top-module "$MOD" \
   tools/verilator.vlt \
-  -CFLAGS "-I../.. -I$(brew --prefix lz4)/include -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${MOD}.fst" \
-  -LDFLAGS "-L$(brew --prefix lz4)/lib -llz4" \
+ -CFLAGS "-I../.. -I$(brew --prefix lz4)/include -I$(brew --prefix sdl2)/include -DMOD_HEADER=V${MOD}.h -DMOD_TYPE=V${MOD} -DTEST_HEADER=${TEST_HDR} -DFST_NAME=${SIM_NAME}.fst" \
+  -LDFLAGS "-L$(brew --prefix lz4)/lib -llz4 -L$(brew --prefix sdl2)/lib -lSDL2" \
   "${SRCS[@]}" \
   tools/sim_main.cpp
 
