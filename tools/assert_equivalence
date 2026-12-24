@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Usage: tools/assert_equivalence <module_1> <module_2> [depth]
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+    echo "Usage: $0 <module_1> <module_2> [depth]" >&2
+    exit 2
+fi
+
+MOD1="$1"
+MOD2="$2"
+DEPTH="${3:-20}"
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RTL_DIR="${REPO_ROOT}/rtl"
+TEST_DIR="${REPO_ROOT}/tests"
+INC_DIR="${REPO_ROOT}/lib/ice-chips-verilog/includes"
+LIB_DIR="${REPO_ROOT}/lib/ice-chips-verilog/source-7400"
+
+# Collect sources in tools/sim order: includes -> rtl & tests -> 7400 models (no *-tb.*)
+SRCS=()
+
+if [[ -d "$INC_DIR" ]]; then
+    while IFS= read -r -d '' f; do
+        SRCS+=("$f")
+    done < <(find "$INC_DIR" -maxdepth 1 \( -name '*.v' -o -name '*.sv' -o -name '*.vh' \) -type f -print0 | sort -z)
+fi
+
+for dir in "$RTL_DIR" "$TEST_DIR"; do
+    if [[ -d "$dir" ]]; then
+        while IFS= read -r -d '' f; do
+            SRCS+=("$f")
+        done < <(find "$dir" -maxdepth 2 \
+            \( -name '*-tb.v' -o -name '*_tb.v' -o -name '*-tb.sv' -o -name '*_tb.sv' \) -prune \
+            -o \( -name '*.sv' -o -name '*.v' \) -type f -print0 | sort -z)
+    fi
+done
+
+if [[ -d "$LIB_DIR" ]]; then
+    while IFS= read -r -d '' f; do
+        SRCS+=("$f")
+    done < <(find "$LIB_DIR" -maxdepth 1 -name '*-tb.v' -prune -o -name '*.v' -type f -print0 | sort -z)
+fi
+
+if [[ ${#SRCS[@]} -eq 0 ]]; then
+    echo "Error: No .v/.sv source files found." >&2
+    exit 2
+fi
+
+READ_INCLUDE_FLAGS=""
+if [[ -d "$INC_DIR" ]]; then
+    READ_INCLUDE_FLAGS="-I\"${INC_DIR}\""
+fi
+
+READ_FILES=""
+for f in "${SRCS[@]}"; do
+    READ_FILES+=" \"$f\""
+done
+
+WORK_DIR="${PWD}/equiv_${MOD1}_${MOD2}"
+rm -rf "$WORK_DIR"
+mkdir -p "$WORK_DIR"
+
+SBY_FILE="${WORK_DIR}/equiv.sby"
+SBY_OUT="${WORK_DIR}/run"
+
+cat > "$SBY_FILE" <<EOF
+[options]
+mode prove
+depth ${DEPTH}
+multiclock on
+
+[engines]
+smtbmc z3
+
+[script]
+read_verilog -sv -formal ${READ_INCLUDE_FLAGS} ${READ_FILES}
+prep -flatten -top ${MOD1}
+design -stash gold
+
+read_verilog -sv -formal ${READ_INCLUDE_FLAGS} ${READ_FILES}
+prep -flatten -top ${MOD2}
+design -stash gate
+
+design -copy-from gold -as gold ${MOD1}
+design -copy-from gate -as gate ${MOD2}
+miter -equiv -flatten -make_assert -make_outputs gold gate miter
+prep -top miter
+EOF
+
+echo "Checking equivalence: ${MOD1} <-> ${MOD2} (depth=${DEPTH})..."
+set +e
+sby -f -d "$SBY_OUT" "$SBY_FILE"
+STATUS=$?
+set -e
+
+LOG_FILE="${SBY_OUT}/logfile.txt"
+
+case "$STATUS" in
+    0)
+        echo "PASS: ${MOD1} and ${MOD2} are formally equivalent (assertions proved)."
+        rm -rf "$WORK_DIR"
+        exit 0
+        ;;
+    2)
+        echo "FAIL: Equivalence assertion failed — ${MOD1} and ${MOD2} are NOT equivalent (exit ${STATUS})." >&2
+        TRACE="$(find "$SBY_OUT" -name '*.vcd' | head -n 1 || true)"
+        if [[ -n "$TRACE" ]]; then
+            echo "Counterexample waveform: ${TRACE}" >&2
+        else
+            echo "Logs kept in: ${SBY_OUT}" >&2
+        fi
+        exit "$STATUS"
+        ;;
+    4)
+        echo "UNKNOWN: Proof inconclusive (induction failed at depth=${DEPTH}; try a larger depth or add reset/invariants) (exit ${STATUS})." >&2
+        echo "Logs kept in: ${SBY_OUT}" >&2
+        exit "$STATUS"
+        ;;
+    8)
+        echo "TIMEOUT: Solver timed out before finishing the proof (exit ${STATUS})." >&2
+        echo "Logs kept in: ${SBY_OUT}" >&2
+        exit "$STATUS"
+        ;;
+    16)
+        echo "PARSE/TOOL ERROR: SymbiYosys/Yosys failed before solving (exit ${STATUS})." >&2
+        if [[ -f "$LOG_FILE" ]]; then
+            grep -E 'ERROR:|syntax error|undefined macro' "$LOG_FILE" | tail -n 5 >&2 || true
+        fi
+        echo "Logs kept in: ${SBY_OUT}" >&2
+        exit "$STATUS"
+        ;;
+    *)
+        echo "ERROR: Unexpected SymbiYosys exit code ${STATUS}." >&2
+        echo "Logs kept in: ${SBY_OUT}" >&2
+        exit "$STATUS"
+        ;;
+esac
