@@ -21,7 +21,7 @@ module time_comparator_golden (
                     (time_min_lo == alarm_min_lo) &
                     (time_min_hi == alarm_min_hi) &
                     (time_sec_lo == '0          ) &
-                    (time_sec_hi == '0.         );
+                    (time_sec_hi == '0           );
     endmodule
 
 `default_nettype wire
