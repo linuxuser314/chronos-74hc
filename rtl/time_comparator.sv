@@ -1,7 +1,7 @@
 `default_nettype none
 
 // A simple combinational module that determines if the two times are equal using 7485 comparator chips.
-// It only fires when time_sec_lo and time_sec_hi are both zero, with no alarm_sec inputs.
+// It only fires when time_sec_lo and time_sec_hi are both zero, with no alarm_sec inputs.se
 
 module time_comparator (
     input  logic [3:0] time_sec_lo,
